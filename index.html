@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RとP計算機 シミュレーター</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+  .card {
+    background: #1e293b;
+    padding: 28px;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    width: 100%;
+    max-width: 520px;
+  }
+  h1 { font-size: 20px; margin: 0 0 16px; text-align: center; }
+  .formula {
+    font-family: monospace;
+    background: #0b1220;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 20px;
+    text-align: center;
+    line-height: 1.8;
+  }
+  label { display: block; font-size: 14px; margin: 12px 0 6px; color: #94a3b8; }
+  input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #0b1220;
+    color: #e2e8f0;
+    font-size: 16px;
+    box-sizing: border-box;
+  }
+  input[type="range"] {
+    width: 100%;
+    margin: 10px 0;
+    accent-color: #38bdf8;
+  }
+  .slider-wrap {
+    background: #0b1220;
+    padding: 12px;
+    border-radius: 8px;
+    margin-top: 8px;
+  }
+  .slider-value {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: #94a3b8;
+  }
+  button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+  .result {
+    margin-top: 22px;
+    padding: 16px;
+    background: #0b1220;
+    border-radius: 8px;
+  }
+  .result div {
+    display: flex;
+    justify-content: space-between;
+    margin: 10px 0;
+    font-size: 18px;
+  }
+  .result span:last-child { 
+    font-weight: 700; 
+    color: #38bdf8;
+    min-width: 120px;
+    text-align: right;
+  }
+  .excel-table {
+    margin-top: 16px;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    overflow: hidden;
+    display: none;
+  }
+  .excel-table.show { display: block; }
+  .excel-row {
+    display: flex;
+    border-bottom: 1px solid #334155;
+  }
+  .excel-row:last-child { border-bottom: none; }
+  .excel-cell {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 15px;
+    border-right: 1px solid #334155;
+  }
+  .excel-cell:last-child { border-right: none; }
+  .excel-header {
+    background: #1e293b;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+  .error { color: #f87171; font-size: 13px; margin-top: 8px; display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>RとP シミュレーター</h1>
+  <div class="formula">
+    P = (O - R·S·K) / (B - S·K)<br>
+    R = log(B/S)<br>
+    R2 = log(S/B)
+  </div>
+  
+  <label>O</label>
+  <input id="O" type="number" step="any" placeholder="例: 100" oninput="liveCalc()">
+  
+  <label>B</label>
+  <input id="B" type="number" step="any" placeholder="例: 10" oninput="liveCalc()">
+  
+  <label>S</label>
+  <input id="S" type="number" step="any" placeholder="例: 2" oninput="liveCalc()">
+  
+  <label>K</label>
+  <div class="slider-wrap">
+    <input id="K" type="range" min="0" max="1" step="0.001" value="0.5" oninput="liveCalc()">
+    <div class="slider-value">
+      <span>K値</span>
+      <span id="Kval">0.500</span>
+    </div>
+  </div>
+  
+  <button onclick="showTable()">計算する</button>
+  
+  <div id="err" class="error"></div>
+  
+  <div id="result" class="result">
+    <div><span>P</span><span id="P">-</span></div>
+    <div><span>R</span><span id="R">-</span></div>
+    <div><span>R2</span><span id="R2">-</span></div>
+    
+    <div id="excelTable" class="excel-table">
+      <div class="excel-row excel-header">
+        <div class="excel-cell">項目</div>
+        <div class="excel-cell">計算式</div>
+        <div class="excel-cell">結果</div>
+      </div>
+      <div class="excel-row">
+        <div class="excel-cell">S1</div>
+        <div class="excel-cell">S×(1+R)</div>
+        <div class="excel-cell" id="S1">-</div>
+      </div>
+      <div class="excel-row">
+        <div class="excel-cell">S2</div>
+        <div class="excel-cell">S×(1+R2)</div>
+        <div class="excel-cell" id="S2">-</div>
+      </div>
+      <div class="excel-row">
+        <div class="excel-cell">B1</div>
+        <div class="excel-cell">B×(1-P)</div>
+        <div class="excel-cell" id="B1">-</div>
+      </div>
+      <div class="excel-row">
+        <div class="excel-cell">B2</div>
+        <div class="excel-cell">B/(1-P)</div>
+        <div class="excel-cell" id="B2">-</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let R = 0, R2 = 0, P = 0;
+
+function liveCalc() {
+  const O = parseFloat(document.getElementById('O').value);
+  const B = parseFloat(document.getElementById('B').value);
+  const S = parseFloat(document.getElementById('S').value);
+  const K = parseFloat(document.getElementById('K').value);
+  const err = document.getElementById('err');
+  
+  document.getElementById('Kval').textContent = K.toFixed(3);
+  err.style.display = 'none';
+  
+  if ([O,B,S].some(v => isNaN(v))) {
+    return;
+  }
+  
+  if (B <= 0 || S <= 0) {
+    err.textContent = 'B>0 かつ S>0 じゃないとlog計算できないよ';
+    err.style.display = 'block';
+    return;
+  }
+  
+  R = Math.log(B / S);
+  R2 = Math.log(S / B);
+  
+  const denom = B - S * K;
+  if (Math.abs(denom) < 1e-9) {
+    document.getElementById('P').textContent = '∞';
+  } else {
+    P = (O - R * S * K) / denom;
+    document.getElementById('P').textContent = isFinite(P) ? P.toFixed(6) : '∞';
+  }
+  
+  document.getElementById('R').textContent = R.toFixed(6);
+  document.getElementById('R2').textContent = R2.toFixed(6);
+}
+
+function showTable() {
+  const O = parseFloat(document.getElementById('O').value);
+  const B = parseFloat(document.getElementById('B').value);
+  const S = parseFloat(document.getElementById('S').value);
+  const err = document.getElementById('err');
+  const table = document.getElementById('excelTable');
+  
+  err.style.display = 'none';
+  table.classList.remove('show');
+  
+  if ([O,B,S].some(v => isNaN(v))) {
+    err.textContent = 'O,B,S全部入力してね';
+    err.style.display = 'block';
+    return;
+  }
+  
+  // S1,S2,B1,B2計算
+  const S1 = S * (1 + R);
+  const S2 = S * (1 + R2);
+  const B1 = B * (1 - P);
+  const B2 = B / (1 - P);
+  
+  document.getElementById('S1').textContent = isFinite(S1) ? S1.toFixed(6) : '∞';
+  document.getElementById('S2').textContent = isFinite(S2) ? S2.toFixed(6) : '∞';
+  document.getElementById('B1').textContent = isFinite(B1) ? B1.toFixed(6) : '∞';
+  document.getElementById('B2').textContent = isFinite(B2) ? B2.toFixed(6) : '∞';
+  
+  table.classList.add('show');
+}
+
+// 初期表示
+liveCalc();
+</script>
+</body>
+</html>
